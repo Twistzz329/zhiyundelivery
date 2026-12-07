@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.log
+.env
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+*.local
+
+# 数据文件（体积大且需在虚拟机上单独准备）
+*.tsv
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 打包产物与本地分析中间结果
+*.zip
+data_analysis.json
+
+# WorkBuddy 工作数据
+.workbuddy/

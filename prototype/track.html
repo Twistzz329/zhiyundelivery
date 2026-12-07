@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>运单追踪 · 智运快递</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="track">
+  <div id="topbar"></div>
+  <div class="wrap">
+    <div class="page-head">
+      <div><h1>运单追踪</h1><p>按运单号查询详情、全程轨迹与状态变更历史（Q1 / Q2 / Q3 / Q8）</p></div>
+      <span class="badge blue">真实例样：WB0000000001</span>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="searchbar">
+        <input type="text" id="noInput" value="WB0000000001" placeholder="请输入运单号，如 WB0000000001">
+        <button id="btnSearch">查询轨迹</button>
+        <span class="muted small">接口：GET /api/waybill/&lt;no&gt; · GET /api/trace/&lt;no&gt;</span>
+      </div>
+    </div>
+
+    <div class="grid cols-2">
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <h2>运单详情</h2>
+          <div id="detail"></div>
+        </div>
+        <div class="card">
+          <h2>状态变更历史 <span class="muted small">status 列族 VERSIONS=3</span></h2>
+          <table>
+            <thead><tr><th>版本</th><th>状态</th><th>变更时间</th></tr></thead>
+            <tbody id="statusBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>全程轨迹 <span class="muted small">时间倒序 · 盐+运单前缀 scan</span></h2>
+        <div class="timeline" id="timeline"></div>
+        <div class="muted small" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+          RowKey 规则：<code>盐_运单号_反转时间戳_序号</code>，如 <code id="sampleRk"></code>
+        </div>
+      </div>
+    </div>
+    <div class="footer">智运快递综合实践 · 运单追踪页原型</div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+    function render(no) {
+      const w = window.MOCK.waybill;
+      if (no && no !== w.no) {
+        document.getElementById('detail').innerHTML = '<p class="muted">原型仅内置样例运单 ' + w.no + '，真实环境由 /api/waybill/' + esc(no) + ' 返回。</p>';
+        document.getElementById('statusBody').innerHTML = '';
+        document.getElementById('timeline').innerHTML = '<p class="muted">未找到轨迹。</p>';
+        return;
+      }
+      document.getElementById('detail').innerHTML =
+        '<div class="kv">' +
+        '<div><div class="k">运单号</div><div class="v">' + esc(w.no) + '</div></div>' +
+        '<div><div class="k">寄件人</div><div class="v">' + esc(w.sender) + ' <span class="muted small">' + esc(w.phone) + '</span></div></div>' +
+        '<div><div class="k">当前状态</div><div class="v"><span class="badge ok">' + esc(w.status) + '</span></div></div>' +
+        '<div><div class="k">始发城市 / 网点</div><div class="v">' + esc(w.srcCity) + ' · ' + esc(w.srcBranch) + '</div></div>' +
+        '<div><div class="k">目的城市 / 网点</div><div class="v">' + esc(w.dstCity) + ' · ' + esc(w.dstBranch) + '</div></div>' +
+        '<div><div class="k">重量 / 创建时间</div><div class="v">' + w.weightG + ' g · ' + esc(w.createTs) + '</div></div>' +
+        '</div>';
+      document.getElementById('statusBody').innerHTML = window.MOCK.statusHistory.map(s =>
+        '<tr><td>v' + s.version + '</td><td><span class="badge blue">' + esc(s.value) + '</span></td><td>' + esc(s.ts) + '</td></tr>'
+      ).join('');
+      document.getElementById('timeline').innerHTML = window.MOCK.traces.map((t, i) =>
+        '<div class="tl-item ' + (i === 0 ? 'latest' : '') + '">' +
+          '<div class="tl-head"><strong>' + esc(t.event) + '</strong>' +
+          '<span class="badge blue">' + esc(t.branch) + '</span>' +
+          '<span class="tl-time">' + esc(t.ts) + '</span></div>' +
+          '<div class="tl-meta">' + esc(t.city) +
+          (t.operator ? ' · 操作员 ' + esc(t.operator) + ' · 设备 ' + esc(t.device) : ' · 该事件无操作员/设备（稀疏列不写）') +
+          (t.reason ? ' · 原因 ' + esc(t.reason) : '') +
+          '<br><code>' + esc(t.rowkey) + '</code></div>' +
+        '</div>'
+      ).join('');
+      document.getElementById('sampleRk').textContent = window.MOCK.traces[0].rowkey;
+    }
+    document.getElementById('btnSearch').onclick = function () {
+      render(document.getElementById('noInput').value.trim());
+    };
+    document.getElementById('noInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') document.getElementById('btnSearch').click();
+    });
+    render('WB0000000001');
+  </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>网点监控 · 智运快递</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="branch">
+  <div id="topbar"></div>
+  <div class="wrap">
+    <div class="page-head">
+      <div><h1>网点监控</h1><p>网点作业明细（16 桶遍历归并）与异常件看板（Q4 / Q5 / Q6 / Q7）</p></div>
+      <span class="badge blue">真实例样：B0449 · 20260116</span>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="searchbar">
+        <select id="branchSel">
+          <option value="B0449">B0449 青岛城北网点</option>
+          <option value="B0002">B0002 深圳总转运中心</option>
+          <option value="B0005">B0005 西安总转运中心</option>
+          <option value="B0097">B0097 东莞网点</option>
+        </select>
+        <input type="text" id="dateInput" value="20260116" placeholder="日期 YYYYMMDD" style="min-width:160px">
+        <button id="btnQuery">查询作业明细</button>
+        <span class="muted small">接口：GET /api/branch/&lt;bid&gt;/traces?date=... · GET /api/exceptions</span>
+      </div>
+    </div>
+
+    <div class="grid cols-3" style="margin-bottom:16px">
+      <div class="card kpi"><div class="label">当日作业量</div><div class="value" id="kpiTotal">412</div><div class="muted small">运单轨迹事件</div></div>
+      <div class="card kpi"><div class="label">16 桶归并耗时</div><div class="value" id="kpiMs">148<small style="font-size:14px"> ms</small></div><div class="muted small">branch_idx 索引表</div></div>
+      <div class="card kpi"><div class="label">异常/滞留件</div><div class="value" id="kpiExc">3</div><div class="muted small">exception 表，TTL 90 天</div></div>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>网点作业明细 <span class="muted small">游标翻页 row_start + limit</span></h2>
+        <table>
+          <thead><tr><th>运单号</th><th>时间</th><th>事件</th><th>网点</th><th>操作员/设备</th></tr></thead>
+          <tbody id="traceBody"></tbody>
+        </table>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
+          <span class="muted small" id="pageInfo"></span>
+          <div><button class="ghost" id="prevPage">上一页</button> <button class="ghost" id="nextPage">下一页</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>异常件看板</h2>
+        <div id="excList"></div>
+        <div class="muted small" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+          RowKey：<code>日期_网点号_事件号</code>；示例 <code>20260116_B0097_EV0000000055</code>
+        </div>
+      </div>
+    </div>
+    <div class="footer">智运快递综合实践 · 网点监控页原型</div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+    let page = 0, size = 3;
+    function render() {
+      const d = window.MOCK.branchDay, ex = window.MOCK.exceptions;
+      document.getElementById('kpiTotal').textContent = d.total;
+      document.getElementById('kpiMs').innerHTML = d.elapsedMs + '<small style="font-size:14px"> ms</small>';
+      document.getElementById('kpiExc').textContent = ex.length;
+      const rows = d.rows.slice(page * size, page * size + size);
+      document.getElementById('traceBody').innerHTML = rows.map(r =>
+        '<tr><td><code>' + esc(r.waybill) + '</code></td><td>' + esc(r.ts) + '</td>' +
+        '<td><span class="badge ' + (r.event === '派送' ? 'ok' : 'blue') + '">' + esc(r.event) + '</span></td>' +
+        '<td>' + esc(d.branch) + '</td><td>' + (r.operator ? esc(r.operator) + ' / ' + esc(r.device) : '<span class="muted">—</span>') + '</td></tr>'
+      ).join('');
+      document.getElementById('pageInfo').textContent = '第 ' + (page + 1) + ' / ' + Math.ceil(d.rows.length / size) + ' 页 · next_cursor=' + (page < Math.ceil(d.rows.length/size)-1 ? esc(rows[rows.length-1].rowkey) : 'null');
+      document.getElementById('excList').innerHTML = ex.map(e =>
+        '<div style="border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px">' +
+        '<div style="display:flex;align-items:center;gap:8px"><strong>' + esc(e.waybill) + '</strong>' +
+        '<span class="badge warn">' + esc(e.event) + '</span><span class="muted small" style="margin-left:auto">' + esc(e.id) + '</span></div>' +
+        '<div class="muted small" style="margin-top:6px">' + esc(e.branch) + ' · ' + esc(e.reason) + ' · ' + esc(e.date) + '</div></div>'
+      ).join('');
+    }
+    document.getElementById('btnQuery').onclick = function () { page = 0; render(); };
+    document.getElementById('nextPage').onclick = function () { if ((page+1)*size < window.MOCK.branchDay.rows.length) { page++; render(); } };
+    document.getElementById('prevPage').onclick = function () { if (page > 0) { page--; render(); } };
+    render();
+  </script>
+</body>
+</html>

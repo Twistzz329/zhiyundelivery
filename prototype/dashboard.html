@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>时效看板 · 智运快递</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="dashboard">
+  <div id="topbar"></div>
+  <div class="wrap">
+    <div class="page-head">
+      <div><h1>时效看板</h1><p>离线分析结果（analytics.py 写回 stats 表），图表由原生 SVG 绘制，零外部依赖</p></div>
+      <span class="badge ok">数据日期 2026-01-16</span>
+    </div>
+
+    <div class="grid cols-3" style="margin-bottom:16px">
+      <div class="card kpi"><div class="label">全局签收率</div><div class="value" id="kpiRate">99.91%</div><div class="delta">→ 较前一日 0.00pp</div></div>
+      <div class="card kpi"><div class="label">平均妥投时长</div><div class="value" id="kpiAvg">19.85<small style="font-size:14px"> h</small></div><div class="delta">↑ 较前一日 +0.57h</div></div>
+      <div class="card kpi"><div class="label">当日运单 / 签收</div><div class="value" id="kpiCnt">1093</div><div class="muted small">签收 1092 单 · stats 表</div></div>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>各网点平均妥投时长 <span class="muted small">单位：小时</span></h2>
+        <svg id="barChart" class="chart" viewBox="0 0 520 250" role="img" aria-label="各网点平均妥投时长柱状图"></svg>
+        <div class="legend"><span><i style="background:#2563eb"></i>平均妥投时长</span><span><i style="background:#e5e7eb"></i>全局均值 19.85h</span></div>
+      </div>
+      <div class="card">
+        <h2>签收率趋势 <span class="muted small">近 7 天</span></h2>
+        <svg id="lineChart" class="chart" viewBox="0 0 520 250" role="img" aria-label="签收率趋势折线图"></svg>
+        <div class="legend"><span><i style="background:#16a34a"></i>签收率</span><span><i style="background:#e5e7eb"></i>基线 99.9%</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h2>stats 表结果明细</h2>
+      <table>
+        <thead><tr><th>RowKey（日期_网点）</th><th>网点</th><th>运单数</th><th>签收数</th><th>签收率</th><th>平均妥投时长</th></tr></thead>
+        <tbody id="statsBody"></tbody>
+      </table>
+      <div class="muted small" style="margin-top:12px">计算口径：签收率 = 当日签收数 / 当日揽收运单数；妥投时长 = 签收 ts − 揽收 ts，仅统计已签收运单。</div>
+    </div>
+    <div class="footer">智运快递综合实践 · 时效看板页原型</div>
+  </div>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/common.js"></script>
+  <script>
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+    const s = window.MOCK.stats;
+    document.getElementById('kpiRate').textContent = s.global.signRate + '%';
+    document.getElementById('kpiAvg').innerHTML = s.global.avgDeliveryH + '<small style="font-size:14px"> h</small>';
+    document.getElementById('kpiCnt').textContent = s.global.total;
+    document.getElementById('statsBody').innerHTML = s.branches.map(b =>
+      '<tr><td><code>' + s.global.date + '_' + b.code + '</code></td><td>' + esc(b.name) + ' · ' + b.code + '</td>' +
+      '<td>' + b.total + '</td><td>' + b.signed + '</td><td><span class="badge ok">' + b.signRate + '%</span></td><td>' + b.avgH + ' h</td></tr>'
+    ).join('');
+
+    // 柱状图（原生 SVG）
+    (function () {
+      const svg = document.getElementById('barChart');
+      const bs = s.branches, W = 520, H = 250, top = 20, bottom = 195, max = 24;
+      let out = '<line x1="45" y1="' + bottom + '" x2="505" y2="' + bottom + '" stroke="#cbd5e1"/>';
+      [0, 6, 12, 18, 24].forEach(v => {
+        const y = bottom - v / max * 150;
+        out += '<line x1="45" y1="' + y + '" x2="505" y2="' + y + '" stroke="#eef2f7"/>' +
+               '<text x="38" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#94a3b8">' + v + '</text>';
+      });
+      const avgY = bottom - s.global.avgDeliveryH / max * 150;
+      out += '<line x1="45" y1="' + avgY + '" x2="505" y2="' + avgY + '" stroke="#9ca3af" stroke-dasharray="5 4"/>';
+      bs.forEach((b, i) => {
+        const x = 62 + i * 88, h = b.avgH / max * 150, y = bottom - h;
+        out += '<rect x="' + x + '" y="' + y + '" width="46" height="' + h + '" rx="4" fill="#2563eb"/>' +
+               '<text x="' + (x + 23) + '" y="' + (y - 7) + '" text-anchor="middle" font-size="12" fill="#1e3a8a" font-weight="bold">' + b.avgH + '</text>' +
+               '<text x="' + (x + 23) + '" y="' + (bottom + 18) + '" text-anchor="middle" font-size="12" fill="#475569">' + esc(b.name) + '</text>' +
+               '<text x="' + (x + 23) + '" y="' + (bottom + 34) + '" text-anchor="middle" font-size="10" fill="#94a3b8">' + b.code + '</text>';
+      });
+      out += '<text x="45" y="240" font-size="11" fill="#94a3b8">数据来源：express:stats（analytics.py 写回）</text>';
+      svg.innerHTML = out;
+    })();
+
+    // 折线图（原生 SVG）
+    (function () {
+      const svg = document.getElementById('lineChart');
+      const t = s.trend, W = 520, H = 250, left = 45, right = 500, top = 20, bottom = 195;
+      const min = 99.6, max = 100.05;
+      const X = i => left + i * (right - left) / (t.length - 1);
+      const Y = v => bottom - (v - min) / (max - min) * (bottom - top);
+      let out = '<line x1="' + left + '" y1="' + bottom + '" x2="' + right + '" y2="' + bottom + '" stroke="#cbd5e1"/>';
+      [99.6, 99.7, 99.8, 99.9, 100.0].forEach(v => {
+        out += '<line x1="' + left + '" y1="' + Y(v) + '" x2="' + right + '" y2="' + Y(v) + '" stroke="#eef2f7"/>' +
+               '<text x="' + (left - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="11" fill="#94a3b8">' + v + '%</text>';
+      });
+      const goalY = Y(99.9);
+      out += '<line x1="' + left + '" y1="' + goalY + '" x2="' + right + '" y2="' + goalY + '" stroke="#9ca3af" stroke-dasharray="5 4"/>';
+      out += '<polyline fill="none" stroke="#16a34a" stroke-width="2.5" points="' + t.map((p, i) => X(i) + ',' + Y(p.rate)).join(' ') + '"/>';
+      t.forEach((p, i) => {
+        out += '<circle cx="' + X(i) + '" cy="' + Y(p.rate) + '" r="4" fill="#16a34a"/>' +
+               '<text x="' + X(i) + '" y="' + (Y(p.rate) - 10) + '" text-anchor="middle" font-size="10" fill="#15803d">' + p.rate + '</text>' +
+               '<text x="' + X(i) + '" y="' + (bottom + 18) + '" text-anchor="middle" font-size="10" fill="#64748b">' + p.date + '</text>';
+      });
+      out += '<text x="' + left + '" y="240" font-size="11" fill="#94a3b8">基线 99.9% · 最近一日 99.91%</text>';
+      svg.innerHTML = out;
+    })();
+  </script>
+</body>
+</html>
